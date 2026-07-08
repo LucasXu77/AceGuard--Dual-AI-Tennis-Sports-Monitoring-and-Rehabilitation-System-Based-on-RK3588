@@ -1,0 +1,26 @@
+# ELF Tennis Fusion ? Dependencies
+# Core
+flask>=2.0
+numpy>=1.21
+matplotlib>=3.5
+
+# IMU / BLE
+bleak>=0.21
+pyserial>=3.5
+
+# Vision / Camera
+opencv-python>=4.5
+mediapipe>=0.10
+
+# Desktop UI (RK3588)
+PyQt5>=5.15
+qt-material>=2.14
+
+# Optional: LLM cloud fallback
+# urllib3 (stdlib, no pip needed)
+
+# Note: mediapipe may need special ARM build on RK3588:
+#   pip3 install mediapipe-rk || pip3 install mediapipe
+# Note: PyQt5 on RK3588:
+#   sudo apt install python3-pyqt5
+# Note: For RKLLM server, see /home/elf/rkllm_server/

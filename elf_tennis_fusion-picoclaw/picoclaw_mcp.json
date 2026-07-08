@@ -1,0 +1,13 @@
+﻿{
+  "mcpServers": {
+    "tennis-coach": {
+      "command": "python3",
+      "args": ["/home/elf/elf_tennis_fusion/mcp_server.py"],
+      "cwd": "/home/elf/elf_tennis_fusion",
+      "env": {
+        "SPJURY_URL": "http://127.0.0.1:5001",
+        "RKLLM_URL": "http://127.0.0.1:8080/rkllm_chat"
+      }
+    }
+  }
+}

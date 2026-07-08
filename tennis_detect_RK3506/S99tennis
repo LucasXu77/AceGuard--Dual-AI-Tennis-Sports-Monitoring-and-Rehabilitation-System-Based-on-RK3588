@@ -1,0 +1,20 @@
+#!/bin/sh
+# /etc/init.d/S99tennis - Tennis Detection auto-start
+
+case "$1" in
+  start)
+    echo "Starting Tennis Detection..."
+    # Unbind kernel driver to free I2C
+    echo "2-0068" > /sys/bus/i2c/drivers/mpu6050/unbind 2>/dev/null
+    # Ensure device permissions
+    chmod 666 /dev/ttyS1 /dev/i2c-2 2>/dev/null
+    # Start in background
+    /home/elf/tennis_detect/tennis_detect &
+    ;;
+  stop)
+    killall tennis_detect 2>/dev/null
+    ;;
+  *)
+    echo "Usage: $0 {start|stop}"
+    ;;
+esac

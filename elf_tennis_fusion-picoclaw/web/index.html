@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ELF Tennis Fusion</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0a0a0f;color:#e0e0e0;min-height:100vh}
+.header{background:linear-gradient(135deg,#1a1a2e,#16213e);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #00d4aa}
+.header h1{font-size:20px;background:linear-gradient(90deg,#00d4aa,#00a8ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header .status{display:flex;gap:12px;align-items:center}
+.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.status-dot.on{background:#00d4aa;box-shadow:0 0 8px #00d4aa}
+.status-dot.off{background:#555}
+.tabs{display:flex;background:#12121a;border-bottom:1px solid #2a2a3a;padding:0 24px}
+.tab{padding:14px 20px;cursor:pointer;color:#888;font-size:14px;border-bottom:2px solid transparent;transition:all .2s}
+.tab:hover{color:#ccc}
+.tab.active{color:#00d4aa;border-bottom-color:#00d4aa}
+.content{padding:24px;max-width:1400px;margin:0 auto}
+.panel{background:#14141e;border-radius:12px;border:1px solid #2a2a3a;padding:20px;margin-bottom:16px}
+.panel h2{font-size:16px;color:#00d4aa;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.metric{background:#1a1a28;border-radius:8px;padding:16px;text-align:center}
+.metric .value{font-size:32px;font-weight:700;color:#00d4aa}
+.metric .label{font-size:12px;color:#888;margin-top:4px}
+.btn{padding:10px 20px;border:none;border-radius:8px;font-size:14px;cursor:pointer;font-weight:600;transition:all .2s}
+.btn-primary{background:#00d4aa;color:#0a0a0f}
+.btn-primary:hover{background:#00e6b8;box-shadow:0 0 16px rgba(0,212,170,.4)}
+.btn-danger{background:#e74c3c;color:#fff}
+.btn-danger:hover{background:#c0392b}
+.btn-outline{background:transparent;border:1px solid #2a2a3a;color:#ccc}
+.btn-outline:hover{background:#1a1a28}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=number],select{background:#1a1a28;border:1px solid #2a2a3a;color:#e0e0e0;padding:8px 12px;border-radius:6px;font-size:14px}
+input:focus,select:focus{outline:none;border-color:#00d4aa}
+.event-list{max-height:400px;overflow-y:auto}
+.event{background:#1a1a28;border-left:3px solid #00d4aa;padding:10px 14px;margin-bottom:8px;border-radius:0 6px 6px 0;display:flex;justify-content:space-between;align-items:center}
+.event.serve{border-color:#e74c3c}
+.event.forehand{border-color:#f39c12}
+.event.backhand{border-color:#3498db}
+.event .type{font-weight:700;font-size:14px}
+.event .score{font-size:20px;font-weight:700}
+.score-excellent{color:#00d4aa}
+.score-good{color:#f1c40f}
+.score-fair{color:#e67e22}
+.score-needs{color:#e74c3c}
+.sensor-data{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sensor-card{background:#1a1a28;border-radius:8px;padding:14px}
+.sensor-card h3{color:#00a8ff;font-size:14px;margin-bottom:10px}
+.data-row{display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid #222}
+.data-row .label{color:#888}
+.data-row .val{color:#e0e0e0;font-family:monospace}
+.chat-box{background:#1a1a28;border-radius:8px;padding:16px;max-height:300px;overflow-y:auto;margin-bottom:12px}
+.chat-msg{margin-bottom:8px;padding:8px 12px;border-radius:8px;font-size:13px}
+.chat-msg.user{background:#16213e;text-align:right}
+.chat-msg.ai{background:#1a2a1a}
+.chat-input{display:flex;gap:8px}
+.chat-input input{flex:1}
+.progress{height:4px;background:#2a2a3a;border-radius:2px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,#00d4aa,#00a8ff);transition:width .3s}
+.hidden{display:none}
+.flex-gap{display:flex;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>&#127934; ELF Tennis Fusion</h1>
+  <div class="status">
+    <span>IMU <span class="status-dot off" id="imu-dot"></span></span>
+    <span>Camera <span class="status-dot off" id="cam-dot"></span></span>
+    <span style="color:#888;font-size:12px" id="clock">--</span>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="dashboard">&#127968; Dashboard</div>
+  <div class="tab" data-tab="imu">&#128225; IMU Sensors</div>
+  <div class="tab" data-tab="vision">&#127909; Vision Analysis</div>
+  <div class="tab" data-tab="fusion">&#128267; Fusion Report</div>
+  <div class="tab" data-tab="chat">&#129302; AI Coach</div>
+</div>
+
+<div class="content">
+
+<!-- DASHBOARD -->
+<div class="page" id="page-dashboard">
+  <div class="panel">
+    <h2>&#9889; System Overview</h2>
+    <div class="grid">
+      <div class="metric"><div class="value" id="d-strokes">0</div><div class="label">Strokes Detected</div></div>
+      <div class="metric"><div class="value" id="d-score">--</div><div class="label">Avg Score</div></div>
+      <div class="metric"><div class="value" id="d-frames">0</div><div class="label">IMU Frames</div></div>
+      <div class="metric"><div class="value" id="d-elapsed">0s</div><div class="label">Session Time</div></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>&#127942; Recent Events</h2>
+    <div class="event-list" id="d-events"><div style="color:#555">No events yet — start IMU or upload CSV</div></div>
+  </div>
+</div>
+
+<!-- IMU -->
+<div class="page hidden" id="page-imu">
+  <div class="panel">
+    <h2>&#128225; IMU Control</h2>
+    <div class="row">
+      <button class="btn btn-primary" id="imu-start-btn" onclick="imuStart()">&#9654; Start BLE</button>
+      <button class="btn btn-danger" id="imu-stop-btn" onclick="imuStop()" disabled>&#9632; Stop</button>
+      <label style="color:#888;font-size:13px">
+        <input type="checkbox" id="imu-elite"> Elite benchmarks
+      </label>
+      <span style="color:#888;font-size:12px" id="imu-info">Not connected</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>&#128202; Live Sensor Data</h2>
+    <div class="sensor-data">
+      <div class="sensor-card"><h3>&#128305; Elbow (Sensor 1)</h3><div id="elbow-data"><div class="data-row"><span class="label">Waiting...</span></div></div></div>
+      <div class="sensor-card"><h3>&#129309; Wrist (Sensor 2)</h3><div id="wrist-data"><div class="data-row"><span class="label">Waiting...</span></div></div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>&#128196; CSV Upload (Post-Process)</h2>
+    <div class="row">
+      <input type="file" id="csv-file" accept=".csv">
+      <label style="color:#888;font-size:13px"><input type="checkbox" id="csv-elite"> Elite</label>
+      <button class="btn btn-primary" onclick="uploadCsv()">Process CSV</button>
+    </div>
+    <div id="csv-result" style="margin-top:12px"></div>
+  </div>
+
+  <div class="panel">
+    <h2>&#127942; Stroke Events</h2>
+    <div class="event-list" id="imu-events"><div style="color:#555">No strokes detected yet</div></div>
+  </div>
+</div>
+
+<!-- VISION -->
+<div class="page hidden" id="page-vision">
+  <div class="panel">
+    <h2>&#127909; Tennis Video Analysis</h2>
+    <div class="row">
+      <input type="file" id="video-file" accept=".mp4,.avi,.mov">
+      <select id="vision-sport"><option value="tennis">Tennis</option></select>
+      <button class="btn btn-primary" onclick="uploadVideo()">Analyze Video</button>
+    </div>
+    <div id="vision-progress" class="hidden" style="margin-top:12px">
+      <div class="progress"><div class="progress-bar" id="vision-bar" style="width:0%"></div></div>
+      <span style="color:#888;font-size:12px" id="vision-status-text">Processing...</span>
+    </div>
+    <div id="vision-result" style="margin-top:12px"></div>
+  </div>
+
+  <div class="panel">
+    <h2>&#128247; Camera Status</h2>
+    <div id="camera-status">Checking...</div>
+  </div>
+</div>
+
+<!-- FUSION -->
+<div class="page hidden" id="page-fusion">
+  <div class="panel">
+    <h2>&#128267; IMU + Vision Fusion</h2>
+    <p style="color:#888">Combined biomechanics analysis using both IMU sensors and camera pose estimation.</p>
+    <div class="grid" style="margin-top:16px">
+      <div class="metric"><div class="value" id="f-imu-strokes">0</div><div class="label">IMU Strokes</div></div>
+      <div class="metric"><div class="value" id="f-imu-score">--</div><div class="label">IMU Avg Score</div></div>
+      <div class="metric"><div class="value" id="f-vision-risk">--</div><div class="label">Vision Risk Score</div></div>
+      <div class="metric"><div class="value" id="f-session-time">0s</div><div class="label">Session Time</div></div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn btn-primary" onclick="generateFusion()">Generate Fusion Report</button>
+    </div>
+    <div id="fusion-result" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- CHAT -->
+<div class="page hidden" id="page-chat">
+  <div class="panel">
+    <h2>&#129302; AI Tennis Coach <span style="font-size:11px;color:#888;margin-left:8px">(<span class="status-dot off" id="llm-dot" style="width:8px;height:8px;display:inline-block;vertical-align:middle;margin-right:4px"></span><span id="llm-status-text" style="vertical-align:middle">checking...</span>)</span></h2>
+    <div class="chat-box" id="chat-box">
+      <div class="chat-msg ai">Hello! I"m your AI tennis coach. Ask me about technique, injury prevention, or your session data.</div>
+    </div>
+    <div class="chat-input">
+      <input type="text" id="chat-input" placeholder="Ask about your technique..." onkeypress="if(event.keyCode==13)chatSend()">
+      <button class="btn btn-primary" onclick="chatSend()">Send</button>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ── Tab switching ──────────────────────────────────
+let imuPollInterval = null;
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  t.classList.add("active");
+  document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));
+  document.getElementById("page-"+t.dataset.tab).classList.remove("hidden");
+});
+
+// ── Status polling ─────────────────────────────────
+async function pollStatus(){
+  try{
+    let r=await fetch("/api/imu/status");
+    let d=await r.json();
+    document.getElementById("d-frames").textContent=d.frames;
+    document.getElementById("d-elapsed").textContent=d.elapsed+"s";
+    document.getElementById("d-strokes").textContent=d.events;
+    document.getElementById("imu-dot").className="status-dot "+(d.running?"on":"off");
+    document.getElementById("imu-info").textContent=d.running?"Running — "+d.elapsed+"s":"Not connected";
+    document.getElementById("imu-start-btn").disabled=d.running;
+    document.getElementById("imu-stop-btn").disabled=!d.running;
+
+    if(d.elbow) updateSensorCard("elbow-data",d.elbow);
+    if(d.wrist) updateSensorCard("wrist-data",d.wrist);
+
+    if(d.running){
+      let ev=await fetch("/api/imu/events");
+      let ed=await ev.json();
+      ed.events.forEach(e=>addEvent("d-events",e));
+      ed.events.forEach(e=>addEvent("imu-events",e));
+    }
+  }catch(e){}
+  setTimeout(pollStatus,1000);
+}
+pollStatus();
+
+// ── Camera status ──────────────────────────────────
+async function checkCamera(){
+  try{
+    let r=await fetch("/api/vision/camera_status");
+    let d=await r.json();
+    document.getElementById("cam-dot").className="status-dot "+(d.available?"on":"off");
+    document.getElementById("camera-status").innerHTML=d.available
+      ? '<span style="color:#00d4aa">&#9989; '+d.device+' — Ready</span>'
+      : '<span style="color:#e74c3c">&#10060; '+d.device+' — Not found</span>';
+  }catch(e){}
+}checkCamera();
+
+// ── Sensor card update ─────────────────────────────
+function updateSensorCard(id,data){
+  let el=document.getElementById(id);
+  if(!data) return;
+  el.innerHTML=`
+    <div class="data-row"><span class="label">Acc X/Y/Z</span><span class="val">${data.acc_x?.toFixed(3)} / ${data.acc_y?.toFixed(3)} / ${data.acc_z?.toFixed(3)} g</span></div>
+    <div class="data-row"><span class="label">Gyro X/Y/Z</span><span class="val">${data.gyro_x?.toFixed(1)} / ${data.gyro_y?.toFixed(1)} / ${data.gyro_z?.toFixed(1)} °/s</span></div>
+    <div class="data-row"><span class="label">Roll/Pitch/Yaw</span><span class="val">${data.roll?.toFixed(1)} / ${data.pitch?.toFixed(1)} / ${data.yaw?.toFixed(1)}°</span></div>
+    <div class="data-row"><span class="label">Quaternion</span><span class="val">${data.q0?.toFixed(4)} ${data.q1?.toFixed(4)} ${data.q2?.toFixed(4)} ${data.q3?.toFixed(4)}</span></div>
+  `;
+}
+
+// ── Event display ──────────────────────────────────
+function addEvent(listId,ev){
+  let list=document.getElementById(listId);
+  let cls="score-"+ev.label.toLowerCase().replace(" ","-");
+  if(list.querySelector(".no-events")) list.innerHTML="";
+  list.insertAdjacentHTML("afterbegin",
+    '<div class="event '+ev.type.toLowerCase()+'"><div><div class="type">'+ev.type+'</div><div style="color:#888;font-size:11px">Peak: '+ev.peak_gyro+'°/s | Dur: '+ev.duration+'s | Conf: '+(ev.confidence*100).toFixed(0)+'%</div></div><div class="score '+cls+'">'+ev.score+'</div></div>');
+  if(list.children.length>50) list.removeChild(list.lastChild);
+}
+
+// ── IMU Control ────────────────────────────────────
+async function imuStart(){
+  let elite=document.getElementById("imu-elite").checked;
+  let r=await fetch("/api/imu/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({elite})});
+  let d=await r.json();
+  if(d.error) alert(d.error);
+}
+async function imuStop(){
+  let r=await fetch("/api/imu/stop",{method:"POST"});
+  let d=await r.json();
+  document.getElementById("d-score").textContent=d.overall_avg?.toFixed(1)||"--";
+}
+async function uploadCsv(){
+  let file=document.getElementById("csv-file").files[0];
+  if(!file) return alert("Select a CSV file");
+  let elite=document.getElementById("csv-elite").checked;
+  let fd=new FormData(); fd.append("file",file); fd.append("elite",elite);
+  let r=await fetch("/api/imu/process_csv",{method:"POST",body:fd});
+  let d=await r.json();
+  if(d.error) return alert(d.error);
+  document.getElementById("csv-result").innerHTML='<span style="color:#00d4aa">&#9989; '+d.summary.total_strokes+' strokes, Avg: '+d.summary.overall_avg+' | <a href="'+d.csv_url+'" style="color:#00a8ff">Download CSV</a></span>';
+  document.getElementById("d-strokes").textContent=d.summary.total_strokes;
+  document.getElementById("d-score").textContent=d.summary.overall_avg;
+}
+
+// ── Vision ─────────────────────────────────────────
+async function uploadVideo(){
+  let file=document.getElementById("video-file").files[0];
+  if(!file) return alert("Select a video file");
+  let sport=document.getElementById("vision-sport").value;
+  document.getElementById("vision-progress").classList.remove("hidden");
+  document.getElementById("vision-status-text").textContent="Uploading...";
+  let fd=new FormData(); fd.append("video",file); fd.append("sport",sport);
+  let r=await fetch("/api/vision/analyze",{method:"POST",body:fd});
+  let d=await r.json();
+  document.getElementById("vision-progress").classList.add("hidden");
+  if(d.error) return alert(d.error);
+  document.getElementById("vision-result").innerHTML='<span style="color:#00d4aa">&#9989; Analysis complete | <a href="'+d.video_url+'" style="color:#00a8ff">Annotated Video</a></span>';
+}
+
+// ── Fusion ─────────────────────────────────────────
+async function generateFusion(){
+  let r=await fetch("/api/fusion/report");
+  let d=await r.json();
+  document.getElementById("fusion-result").innerHTML='<pre style="color:#00d4aa;font-size:12px">'+JSON.stringify(d,null,2)+'</pre>';
+}
+
+// ── Chat ───────────────────────────────────────────
+async function checkLLM(){
+  try{
+    let r=await fetch("/api/config");
+    let d=await r.json();
+    let dot=document.getElementById("llm-dot");
+    let txt=document.getElementById("llm-status-text");
+    if(d.llm_backend){
+      dot.classList.add("on"); dot.classList.remove("off");
+      txt.textContent="ready ("+d.llm_backend+")";
+    }else{
+      dot.classList.add("off"); dot.classList.remove("on");
+      txt.textContent="unavailable";
+    }
+  }catch(e){
+    document.getElementById("llm-status-text").textContent="offline";
+  }
+}
+setTimeout(checkLLM,1000);
+async function chatSend(){
+  let input=document.getElementById("chat-input");
+  let msg=input.value.trim();
+  if(!msg) return;
+  input.value="";
+  let box=document.getElementById("chat-box");
+  box.insertAdjacentHTML("beforeend",'<div class="chat-msg user">'+msg+'</div>');
+  box.scrollTop=box.scrollHeight;
+  try{
+    let r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:msg}]})});
+    let d=await r.json();
+    let reply=d.answer||"";
+    if(!reply&&d.error) reply="&#9888; "+d.error+(d.hint?"<br><small style='color:#888'>"+d.hint+"</small>":"");
+    if(!reply) reply="No response";
+    box.insertAdjacentHTML("beforeend",'<div class="chat-msg ai">'+reply+'</div>');
+  }catch(e){
+    box.insertAdjacentHTML("beforeend",'<div class="chat-msg ai">Error connecting to AI coach</div>');
+  }
+  box.scrollTop=box.scrollHeight;
+}
+
+// ── Clock ──────────────────────────────────────────
+setInterval(()=>document.getElementById("clock").textContent=new Date().toLocaleTimeString(),1000);
+</script>
+</body>
+</html>
