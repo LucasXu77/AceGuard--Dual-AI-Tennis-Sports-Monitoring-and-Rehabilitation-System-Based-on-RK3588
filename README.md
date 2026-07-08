@@ -1,0 +1,2 @@
+# AceGuard--Dual-AI-Tennis-Sports-Monitoring-and-Rehabilitation-System-Based-on-RK3588
+本系统提出基于端边云协同架构的专业网球运动监测康复解决方案，以RK3588为主控核心，面向运动员、教练及医学团队，实现高精度动作捕捉、实时生物力学分析与损伤即时预警。端侧采用轻量化IMU模块化部署于腕部、肘部等，通过副控RK3506滤波预处理后回传ELF2，同时支持语音唤醒RK3506全过程记录；边缘侧集成经过RAG处理的Qwen大语言模型医学知识库、PaAno网络异常检测，联合YOLOv8-pose和自行训练的YOLOv26-tennis、轻量级U-Net架构的TrackNet网球场视觉模型实现本地多模态推理，即时评估动作规范性并进行预警语音播报、生成损伤风险图，通过PyQt设计了用户友好型的交互界面；云端通过MQTT发送训练数据及分析结果，并开发UI展现运动轨迹，辅助动作纠正。
